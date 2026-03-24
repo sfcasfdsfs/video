@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>每日打卡 - 习惯追踪</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --success: #22c55e;
+            --danger: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        /* 统计卡片 */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: var(--card);
+            padding: 16px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+
+        .stat-value {
+            display: block;
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        /* 打卡主区域 */
+        .main-card {
+            background: var(--card);
+            padding: 32px;
+            border-radius: 24px;
+            text-align: center;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            margin-bottom: 24px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            margin-bottom: 20px;
+        }
+
+        .status-not-done {
+            background: #fee2e2;
+            color: var(--danger);
+        }
+
+        .status-done {
+            background: #dcfce7;
+            color: var(--success);
+        }
+
+        #checkInBtn {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            border: none;
+            background: var(--primary);
+            color: white;
+            font-size: 1.125rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #checkInBtn:hover:not(:disabled) {
+            transform: scale(1.05);
+            background: var(--primary-hover);
+        }
+
+        #checkInBtn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        #checkInBtn:disabled {
+            background: #e2e8f0;
+            color: #94a3b8;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* 历史记录 */
+        .history-section {
+            background: var(--card);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+
+        .history-header {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .history-list {
+            list-style: none;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .history-item:last-child {
+            border-bottom: none;
+        }
+
+        .history-date {
+            font-size: 0.9375rem;
+        }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px 8px;
+            font-size: 0.8125rem;
+            transition: color 0.2s;
+        }
+
+        .delete-btn:hover {
+            color: var(--danger);
+        }
+
+        /* 动画效果 */
+        @keyframes successPop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        .animate-pop {
+            animation: successPop 0.5s ease;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: var(--text-muted);
+            padding: 20px;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>我的打卡</h1>
+        </header>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-value" id="streakVal">0</span>
+                <span class="stat-label">连续天数</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="totalVal">0</span>
+                <span class="stat-label">累计打卡</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="todayStatusText">未打卡</span>
+                <span class="stat-label">今日状态</span>
+            </div>
+        </div>
+
+        <div class="main-card">
+            <div id="statusBadge" class="status-badge status-not-done">今日尚未打卡</div>
+            <button id="checkInBtn">立即打卡</button>
+            <p style="margin-top: 16px; font-size: 0.875rem; color: var(--text-muted);" id="tipText">
+                坚持就是胜利！
+            </p>
+        </div>
+
+        <div class="history-section">
+            <div class="history-header">
+                <span>历史记录</span>
+            </div>
+            <ul class="history-list" id="historyList">
+                <!-- 动态生成 -->
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // --- 数据管理 ---
+        const STORAGE_KEY = 'daily_checkin_data';
+        
+        // 获取本地数据
+        function getRecords() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            return data ? JSON.parse(data) : [];
+        }
+
+        // 保存数据
+        function saveRecords(records) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        }
+
+        // 获取今日日期字符串 (YYYY-MM-DD)
+        function getTodayStr() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // --- 逻辑计算 ---
+
+        // 计算连续打卡天数 (Streak)
+        function calculateStreak(records) {
+            if (records.length === 0) return 0;
+
+            // 排序并去重
+            const sortedDates = [...new Set(records)].sort((a, b) => new Date(b) - new Date(a));
+            
+            const today = new Date(getTodayStr());
+            let streak = 0;
+            let checkDate = today;
+
+            // 如果今天没打卡，检查昨天是否打卡，如果昨天也没打卡，streak 为 0
+            const hasToday = sortedDates.includes(getTodayStr());
+            
+            // 找到起始检查日期
+            if (!hasToday) {
+                const yesterday = new Date(today);
+                yesterday.setDate(yesterday.getDate() - 1);
+                const yesterdayStr = yesterday.toISOString().split('T')[0];
+                if (!sortedDates.includes(yesterdayStr)) {
+                    return 0;
+                }
+                checkDate = yesterday;
+            }
+
+            // 向前追溯
+            for (let i = 0; i < 365; i++) { // 最多追溯一年
+                const dateStr = checkDate.toISOString().split('T')[0];
+                if (sortedDates.includes(dateStr)) {
+                    streak++;
+                    checkDate.setDate(checkDate.getDate() - 1);
+                } else {
+                    break;
+                }
+            }
+
+            return streak;
+        }
+
+        // --- UI 渲染 ---
+
+        function render() {
+            const records = getRecords();
+            const todayStr = getTodayStr();
+            const isDoneToday = records.includes(todayStr);
+
+            // 更新统计
+            document.getElementById('streakVal').innerText = calculateStreak(records);
+            document.getElementById('totalVal').innerText = records.length;
+            document.getElementById('todayStatusText').innerText = isDoneToday ? '已完成' : '未打卡';
+
+            // 更新按钮和状态
+            const btn = document.getElementById('checkInBtn');
+            const badge = document.getElementById('statusBadge');
+            const tip = document.getElementById('tipText');
+
+            if (isDoneToday) {
+                btn.disabled = true;
+                btn.innerText = '已打卡';
+                badge.innerText = '今日打卡已完成';
+                badge.className = 'status-badge status-done';
+                tip.innerText = '太棒了！明天也要继续加油哦。';
+            } else {
+                btn.disabled = false;
+                btn.innerText = '立即打卡';
+                badge.innerText = '今日尚未打卡';
+                badge.className = 'status-badge status-not-done';
+                tip.innerText = '坚持就是胜利！点击上方按钮记录。';
+            }
+
+            // 渲染列表
+            const list = document.getElementById('historyList');
+            list.innerHTML = '';
+
+            if (records.length === 0) {
+                list.innerHTML = '<div class="empty-state">暂无打卡记录</div>';
+            } else {
+                // 按日期倒序显示
+                const sorted = [...records].sort((a, b) => new Date(b) - new Date(a));
+                sorted.forEach(date => {
+                    const li = document.createElement('li');
+                    li.className = 'history-item';
+                    li.innerHTML = `
+                        <span class="history-date">${date}</span>
+                        <button class="delete-btn" onclick="deleteRecord('${date}')">删除</button>
+                    `;
+                    list.appendChild(li);
+                });
+            }
+        }
+
+        // --- 交互操作 ---
+
+        // 执行打卡
+        document.getElementById('checkInBtn').addEventListener('click', function() {
+            const records = getRecords();
+            const todayStr = getTodayStr();
+
+            if (!records.includes(todayStr)) {
+                records.push(todayStr);
+                saveRecords(records);
+                
+                // 添加动画效果
+                this.classList.add('animate-pop');
+                setTimeout(() => {
+                    this.classList.remove('animate-pop');
+                    render();
+                }, 500);
+            }
+        });
+
+        // 删除记录
+        window.deleteRecord = function(date) {
+            if (confirm(`确定要删除 ${date} 的打卡记录吗？`)) {
+                let records = getRecords();
+                records = records.filter(r => r !== date);
+                saveRecords(records);
+                render();
+            }
+        };
+
+        // 初始化
+        window.onload = render;
+    </script>
+</body>
+</html>
